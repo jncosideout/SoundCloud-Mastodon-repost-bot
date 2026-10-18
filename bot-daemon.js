@@ -82,7 +82,7 @@ var s = fs.createReadStream(path2)
                 // pause the readstream
                 s.pause();
                 
-                // the stream reads past the end of the file, causing a blank song to be read
+                // the stream may read past the end of the file, causing a blank song to be read
                 // so to keep the total to not be counted one above the actual total,
                 // only increment if not blank
                 if (song != '') {
@@ -93,41 +93,15 @@ var s = fs.createReadStream(path2)
                     console.log('songToPost = ' + song);
                     songToPost = song;                   
                     i_as_string = i.toString();
-                    // "SONG_FOUND" custom error to catch, but unnecessary b/c destroy() calls .on(close)
-                    s.destroy("SONG_FOUND")
+                    s.destroy()
                     return
                 } 
 
                 s.resume();                
         })
         .on('error', function(err) {
-            // error "SONG_FOUND" never called
-            if (err === "SONG_FOUND") {
-                console.log('Finished Reading .on(error === "SONG_FOUND")');
-                console.log(err)
-                totalSongStr = i.toString();
-                currentSongNumStr = i_as_string;
-                // finally, toot the new song
-                // toot(songToPost);
-                //DEBUG to circumvent toot(), remove updateSongNum() in production
-                updateSongNum(currentSongNumStr)
-            } else {
-                console.log("error 4324324312")
-                reject('Error occurred, errno=:' + err.errno + '\n', err);
-                process.exit(1)
-            }
-        })
-        // on(end) doesn't get called
-        // because the stream is ended early before reaching EOF
-        // so totalSongStr does not equal the real total, and gets set == to the currentSongNumStr
-        .on('end', function(){
-            console.log('Finished Reading .on(end)');
-            totalSongStr = i.toString();
-            currentSongNumStr = i_as_string;
-            // finally, toot the new song
-            // toot(songToPost);
-            //DEBUG to circumvent toot(), remove updateSongNum() in production
-            updateSongNum(currentSongNumStr)
+            console.log('Error occurred, errno=:' + err.errno + '\n', err);
+            process.exit(1)
         })
         // on(close) gets called by mapstream.destroy() when song is found
         .on('close', function(){
