@@ -11,7 +11,7 @@ import pkg from "event-stream"
 const { split, mapSync } = pkg
 
 const path1 = 'songNumber.txt',
-      path2 = 'scpLikesAndReposts.txt',
+      path2 = 'scpReposts.txt',
       path3 = 'totalSongsNumber.txt';
 var songToPost = "",
 
