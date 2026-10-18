@@ -106,7 +106,6 @@ var s = fs.createReadStream(path2)
         // on(close) gets called by mapstream.destroy() when song is found
         .on('close', function(){
             console.log('Finished Reading .on(close)');
-            totalSongStr = i.toString();
             currentSongNumStr = i_as_string;
             // finally, toot the new song
             // toot(songToPost);
@@ -189,8 +188,6 @@ function updateSongNum(currentSongNumStr) {
     try {
         fs.writeFileSync(path1, currentSongNumStr);
         console.log('songNumber changed to ' + currentSongNumStr); 
-        fs.writeFileSync(path3, totalSongStr);
-        console.log('total songs = ' + totalSongStr);
     } catch(error) {
         console.log("a WRITE error occurred, errno=" + error.errno + "\n")
         console.log(error)
