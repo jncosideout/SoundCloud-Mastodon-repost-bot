@@ -186,8 +186,6 @@ function updateSongNum(currentSongNumStr) {
     try {
         fs.writeFileSync(path1, currentSongNumStr);
         console.log('songNumber changed to ' + currentSongNumStr); 
-        fs.writeFileSync(path3, totalSongStr);
-        console.log('total songs = ' + totalSongStr);
     } catch(error) {
         console.log("a WRITE error occurred, errno=" + error.errno + "\n")
         console.log(error)
