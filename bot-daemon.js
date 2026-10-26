@@ -108,9 +108,7 @@ var s = fs.createReadStream(path2)
             console.log('Finished Reading .on(close)');
             currentSongNumStr = i_as_string;
             // finally, toot the new song
-            // toot(songToPost);
-            //DEBUG to circumvent toot(), remove updateSongNum() in production
-            updateSongNum(currentSongNumStr)
+            toot(songToPost);
         })
     );
 
