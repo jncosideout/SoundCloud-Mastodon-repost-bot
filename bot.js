@@ -82,7 +82,7 @@ var s = fs.createReadStream(path2)
                 // pause the readstream
                 s.pause();
                 
-                // the stream reads past the end of the file, causing a blank song to be read
+                // the stream may read past the end of the file, causing a blank song to be read
                 // so to keep the total to not be counted one above the actual total,
                 // only increment if not blank
                 if (song != '') {
@@ -93,6 +93,8 @@ var s = fs.createReadStream(path2)
                     console.log('songToPost = ' + song);
                     songToPost = song;                   
                     i_as_string = i.toString();
+                    s.destroy()
+                    return
                 } 
 
                 s.resume();                
@@ -101,9 +103,9 @@ var s = fs.createReadStream(path2)
             console.log('Error occurred, errno=:' + err.errno + '\n', err);
             process.exit(1)
         })
-        .on('end', function(){
-            console.log('Finished Reading');
-            totalSongStr = i.toString();
+        // on(close) gets called by mapstream.destroy() when song is found
+        .on('close', function(){
+            console.log('Finished Reading .on(close)');
             currentSongNumStr = i_as_string;
             // finally, toot the new song
             toot(songToPost);
