@@ -11,15 +11,17 @@ import fs, { access } from 'fs'
 import pkg from "event-stream"
 const { split, mapSync } = pkg
 
-var path1, path2, path3;
+var path1, path2, path3, path4;
 if (DEBUG == "TRUE") {
     path1 = 'songNumberTEMP.txt'
     path2 = 'scpRepostsTEMP.txt'
     path3 = 'totalSongsNumberTEMP.txt'
+    path4 = 'favoriteSongsTEMP.txt'
 } else {
     path1 = 'songNumber.txt'
     path2 = 'scpReposts.txt'
     path3 = 'totalSongsNumber.txt'
+    path4 = 'favoriteSongs.txt'
 }
 
 var songToPost = "",
@@ -84,8 +86,9 @@ const masto = createRestAPIClient({
     timeout: 60*1000,  // optional HTTP request timeout in milliseconds to apply to all requests.
 })
 
+// get the next songToPost
 var i = 0;
-var s = fs.createReadStream(path2)
+const s = fs.createReadStream(path2)
     .pipe(split())
     .pipe(mapSync(function(song) {
                 // pause the readstream
@@ -112,25 +115,57 @@ var s = fs.createReadStream(path2)
             console.log('Error occurred, errno=:' + err.errno + '\n', err);
             process.exit(1)
         })
-        // on(close) gets called by mapstream.destroy() when song is found
+        // on(close) gets called by mapstream.destroy() when song is found, or finished reading list
         .on('close', function(){
-            console.log('Finished Reading .on(close)');
+            console.log('Finished Reading reposts list, .on(close)');
             currentSongNumStr = i_as_string;
-            // finally, toot the new song
-            toot(songToPost);
+            // find songToPost in favorites list
+            // favorite could be a song or artist
+            var songMatchesFavorites = false
+            const s1 = fs.createReadStream(path4)
+                .pipe(split())
+                .pipe(mapSync(function(favorite) {
+                        // pause the readstream
+                        s1.pause();
+                        if (matcher(songToPost, favorite)) {
+                            console.log(songToPost + ' matches ' + favorite);
+                            songMatchesFavorites = true
+                            s1.destroy()
+                            return
+                        }
+                        s1.resume();
+                    })
+                    .on('error', function(err) {
+                        console.log('Error occurred, errno=:' + err.errno + '\n', err);
+                        process.exit(1)
+                    })
+                    // on(close) gets called by mapstream.destroy() when match is found, or finished reading list
+                    .on('close', function(){
+                        console.log('Finished Reading favorites list, .on(close)');
+                        // finally, toot the new song
+                        toot(songToPost, songMatchesFavorites);
+                    })
+                );
         })
     );
 
-function toot(newSong) {
+function matcher(haystack, needle) {
+    return haystack == needle || haystack.toLowerCase().includes(needle.toLowerCase())
+}
+
+function toot(newSong, isFavorite) {
     var _visibility = songNumber % post_frequency == 0 ? 'public' : 'unlisted'
     if (DEBUG == "TRUE") {
         _visibility = "direct"
     }
+    var favoriteText = "for more cool electronic music go here: ⬇️"
+    if (isFavorite) {
+        favoriteText = "This ones a BANGER 🔥 🎚️ 🎛️ 🎧 🔊"
+    }
 
     const statusParams = {
         status: "this song came from  my feed on SoundCloud: ⬇️\n\n"
-        + newSong + "\n\n" +
-        "for more cool electronic music go here: ⬇️ \n\n"
+        + newSong + "\n\n" + favoriteText + "\n\n"
         + "https://soundcloud.com/sour_cream_pringles" +
         "\n\n" + "#EDM #acid #electro #IDM" + "\n\n\n\n" +
         "♬♫♪ ヽ(⌐■_■)ﾉ ♪♫♬",
