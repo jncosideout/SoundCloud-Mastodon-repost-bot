@@ -2,7 +2,8 @@ import { config } from "dotenv"
 config()
 const post_frequency = process.env.POST_VISIBILITY_FREQUENCY,
     instance_url = process.env.M_INSTANCE_URL,
-    access_token = process.env.M_AUTH_TOKEN
+    access_token = process.env.M_AUTH_TOKEN,
+    DEBUG = process.env.DEBUG
 console.log("Mastodon bot starting...");
 import { createRestAPIClient } from "masto"
 
@@ -10,9 +11,17 @@ import fs, { access } from 'fs'
 import pkg from "event-stream"
 const { split, mapSync } = pkg
 
-const path1 = 'songNumber.txt',
-      path2 = 'scpReposts.txt',
-      path3 = 'totalSongsNumber.txt';
+var path1, path2, path3;
+if (DEBUG == "TRUE") {
+    path1 = 'songNumberTEMP.txt'
+    path2 = 'scpRepostsTEMP.txt'
+    path3 = 'totalSongsNumberTEMP.txt'
+} else {
+    path1 = 'songNumber.txt'
+    path2 = 'scpReposts.txt'
+    path3 = 'totalSongsNumber.txt'
+}
+
 var songToPost = "",
 
     songNumber = 0,
@@ -113,7 +122,10 @@ var s = fs.createReadStream(path2)
     );
 
 function toot(newSong) {
-    const _visibility = songNumber % post_frequency == 0 ? 'public' : 'unlisted'
+    var _visibility = songNumber % post_frequency == 0 ? 'public' : 'unlisted'
+    if (DEBUG == "TRUE") {
+        _visibility = "direct"
+    }
 
     const statusParams = {
         status: "this song came from  my feed on SoundCloud: ⬇️\n\n"
