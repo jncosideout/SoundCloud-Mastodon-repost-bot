@@ -3,7 +3,9 @@ config()
 const post_frequency = process.env.POST_VISIBILITY_FREQUENCY,
     instance_url = process.env.M_INSTANCE_URL,
     access_token = process.env.M_AUTH_TOKEN,
-    DEBUG = process.env.DEBUG
+    DEBUG = process.env.DEBUG,
+    FEDIVERSE_SERVER_TYPE = process.env.FEDIVERSE_SERVER_TYPE,
+    ACCOUNTS_TO_TAG = process.env.ACCOUNTS_TO_TAG
 console.log("Mastodon bot starting...");
 import { createRestAPIClient } from "masto"
 
@@ -163,13 +165,28 @@ function toot(newSong, isFavorite) {
         favoriteText = "This ones a BANGER 🔥 🎚️ 🎛️ 🎧 🔊"
     }
 
-    const statusParams = {
+    var statusParams = {
         status: "this song came from  my feed on SoundCloud: ⬇️\n\n"
         + newSong + "\n\n" + favoriteText + "\n\n"
         + "https://soundcloud.com/sour_cream_pringles" +
-        "\n\n" + "#EDM #acid #electro #IDM" + "\n\n\n\n" +
+        "\n\n" + "#EDM #acid #electro #IDM" + "\n\n" +
         "♬♫♪ ヽ(⌐■_■)ﾉ ♪♫♬",
         visibility: _visibility
+    }
+
+    if (isFavorite) {
+        const accountsArray = ACCOUNTS_TO_TAG.split(',')
+        if (FEDIVERSE_SERVER_TYPE == "MASTODON") {
+            var statusWithTaggedAccounts = statusParams["status"]
+            var tagged = ""
+            for (const account of accountsArray) {
+                tagged = tagged + "@" + account + " "
+            }
+            statusWithTaggedAccounts = statusWithTaggedAccounts + "\n\n" + tagged
+            statusParams["status"] = statusWithTaggedAccounts
+        } else if (FEDIVERSE_SERVER_TYPE == "PLEROMA") {
+            statusParams["to"] = accountsArray
+        }
     }
 
     masto.v1.statuses.create.$raw(statusParams)
