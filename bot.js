@@ -123,7 +123,9 @@ const s = fs.createReadStream(path2)
             currentSongNumStr = i_as_string;
             // find songToPost in favorites list
             // favorite could be a song or artist
-            var songMatchesFavorites = false
+            var matchesFavoriteSong = false
+            var matchesFavoriteArtist = false
+            var lastFavoriteArtistRead = false
             const s1 = fs.createReadStream(path4)
                 .pipe(split())
                 .pipe(mapSync(function(favorite) {
@@ -131,7 +133,7 @@ const s = fs.createReadStream(path2)
                         s1.pause();
                         if (matcher(songToPost, favorite)) {
                             console.log(songToPost + ' matches ' + favorite);
-                            songMatchesFavorites = true
+                            matchesFavoriteSong = true
                             s1.destroy()
                             return
                         }
@@ -145,37 +147,45 @@ const s = fs.createReadStream(path2)
                     .on('close', function(){
                         console.log('Finished Reading favorites list, .on(close)');
                         // finally, toot the new song
-                        toot(songToPost, songMatchesFavorites);
+                        toot(songToPost, matchesFavoriteSong, matchesFavoriteArtist);
                     })
                 );
         })
     );
 
 function matcher(haystack, needle) {
-    return haystack == needle || haystack.toLowerCase().includes(needle.toLowerCase())
+    if (needle == 'ZONZ') { return true }
+    // This won't tag all accounts if song is in favorite artists AND was Liked...
+    if (needle == '=====================') { lastFavoriteArtistWasRead = true }
+    const match = haystack == needle || haystack.toLowerCase().includes(needle.toLowerCase())
+    if (match && lastFavoriteArtistWasRead) { matchesFavoriteArtist = false }
+    return match
 }
 
-function toot(newSong, isFavorite) {
+function toot(newSong, isFavoriteSong, isFavoriteArtist) {
     var _visibility = songNumber % post_frequency == 0 ? 'public' : 'unlisted'
     if (DEBUG == "TRUE") {
         _visibility = "direct"
     }
     var favoriteText = "for more cool electronic music go here: ⬇️"
-    if (isFavorite) {
-        favoriteText = "This ones a BANGER 🔥 🎚️ 🎛️ 🎧 🔊"
+    if (isFavoriteSong) {
+        favoriteText = "This ones a BANGER 🔥 🎚️ 🎛️ 🎧 🔊\n\n"
     }
 
     var statusParams = {
         status: "this song came from  my feed on SoundCloud: ⬇️\n\n"
-        + newSong + "\n\n" + favoriteText + "\n\n"
+        + newSong + "\n\n" + favoriteText
         + "https://soundcloud.com/sour_cream_pringles" +
         "\n\n" + "#EDM #acid #electro #IDM" + "\n\n" +
         "♬♫♪ ヽ(⌐■_■)ﾉ ♪♫♬",
         visibility: _visibility
     }
+    
+    var accountsArray = ACCOUNTS_TO_TAG.split(',')
+    // if song matched a favorite artist, only tag the primary account
+    if (isFavoriteArtist) { accountsArray = accountsArray[0] }
 
-    if (isFavorite) {
-        const accountsArray = ACCOUNTS_TO_TAG.split(',')
+    if (isFavoriteSong) {
         if (FEDIVERSE_SERVER_TYPE == "MASTODON") {
             var statusWithTaggedAccounts = statusParams["status"]
             var tagged = ""
