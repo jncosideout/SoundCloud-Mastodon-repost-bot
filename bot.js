@@ -9,7 +9,7 @@ const post_frequency = process.env.POST_VISIBILITY_FREQUENCY,
 console.log("Mastodon bot starting...");
 import { createRestAPIClient } from "masto"
 
-import fs, { access } from 'fs'
+import fs from 'fs'
 import pkg from "event-stream"
 const { split, mapSync } = pkg
 
