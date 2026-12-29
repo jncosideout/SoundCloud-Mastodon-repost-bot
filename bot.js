@@ -147,12 +147,7 @@ const s = fs.createReadStream(path2)
     );
 
 function matcher(haystack, needle) {
-    if (needle == 'ZONZ') { return true }
-    // This won't tag all accounts if song is in favorite artists AND was Liked...
-    if (needle == '=====================') { lastFavoriteArtistWasRead = true }
-    const match = haystack == needle || haystack.toLowerCase().includes(needle.toLowerCase())
-    if (match && lastFavoriteArtistWasRead) { matchesFavoriteArtist = false }
-    return match
+    return haystack == needle || haystack.toLowerCase().includes(needle.toLowerCase())
 }
 
 function toot(newSong, isFavoriteSong, isFavoriteArtist) {
@@ -174,11 +169,12 @@ function toot(newSong, isFavoriteSong, isFavoriteArtist) {
         visibility: _visibility
     }
     
-    var accountsArray = ACCOUNTS_TO_TAG.split(',')
-    // if song matched a favorite artist, only tag the primary account
-    if (isFavoriteArtist) { accountsArray = accountsArray[0] }
+    if (isFavoriteSong || isFavoriteArtist) {
+        var accountsArray = ACCOUNTS_TO_TAG.split(',')
 
-    if (isFavoriteSong) {
+        // song matched a favorite artist and not a fav song, only tag the primary account
+        if (isFavoriteArtist) { accountsArray = accountsArray[0] }
+
         if (FEDIVERSE_SERVER_TYPE == "MASTODON") {
             var statusWithTaggedAccounts = statusParams["status"]
             var tagged = ""
