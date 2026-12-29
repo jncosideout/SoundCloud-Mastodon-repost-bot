@@ -82,69 +82,92 @@ const masto = createRestAPIClient({
     timeout: 60*1000,  // optional HTTP request timeout in milliseconds to apply to all requests.
 })
 
+// Reads a file line-by-line, hands each line to onCheck, then calls onClose.
+// onCheck returns true to stop reading (destroys the stream, which still fires 'close').
+// onError is optional; defaults to the original log + process.exit(1) behavior.
+function readAndCheck(filePath, onCheck, onClose, onError = defaultOnError) {
+    const s = fs.createReadStream(filePath)
+        .pipe(split())
+        .pipe(mapSync(function (item) {
+            // pause the readstream
+            s.pause();
+
+            if (onCheck(item)) {
+                s.destroy();      // -> 'close' fires, which calls onClose()
+                return;           // NOTE: always return undefined here (see note in commit message)
+            }
+
+            s.resume();
+        }))
+        .on('error', function (err) {
+            onError(err);
+        })
+        // on(close) gets called by mapstream.destroy() when the item is found,
+        // or when the list finished reading
+        .on('close', function () {
+            onClose();
+        });
+
+    return s;   // handy for callers that want to inspect/destroy it; optional
+}
+
+// the original behavior, now reusable and overridable
+function defaultOnError(err) {
+    console.log('Error occurred, errno=:' + err.errno + '\n', err);
+    process.exit(1);
+}
+
 // get the next songToPost
 var i = 0;
-const s = fs.createReadStream(path2)
-    .pipe(split())
-    .pipe(mapSync(function(song) {
-                // pause the readstream
-                s.pause();
-                
-                // the stream may read past the end of the file, causing a blank song to be read
-                // so to keep the total to not be counted one above the actual total,
-                // only increment if not blank
-                if (song != '') {
-                    i++;
+
+readAndCheck(
+    path2,
+    function (song) {
+        // the stream may read past the end of the file, causing a blank song to be read
+        // so to keep the total to not be counted one above the actual total,
+        // only increment if not blank
+        if (song != '') {
+            i++;
+        }
+
+        if (i > songNumber) {
+            console.log('songToPost = ' + song);
+            songToPost = song;
+            return true;          // found -> stop this stream
+        }
+
+        return false;             // keep reading
+    },
+    function () {
+        console.log('Finished Reading reposts list, .on(close)');
+        currentSongNumStr = i.toString();
+
+        // find songToPost in favorites list
+        var matchesFavoriteSong = false;
+        var matchesFavoriteArtist = false;
+
+        // "recursive" call: kick off the next file right from onClose
+        readAndCheck(
+            path4,
+            function (favorite) {
+                if (favorite == '') {
+                    return false;
                 }
-
-                if (i > songNumber) {
-                    console.log('songToPost = ' + song);
-                    songToPost = song;                   
-                    s.destroy()
-                    return
-                } 
-
-                s.resume();                
-        })
-        .on('error', function(err) {
-            console.log('Error occurred, errno=:' + err.errno + '\n', err);
-            process.exit(1)
-        })
-        // on(close) gets called by mapstream.destroy() when song is found, or finished reading list
-        .on('close', function(){
-            console.log('Finished Reading reposts list, .on(close)');
-            currentSongNumStr = i.toString();
-            // find songToPost in favorites list
-            // favorite could be a song or artist
-            var matchesFavoriteSong = false
-            var matchesFavoriteArtist = false
-            var lastFavoriteArtistRead = false
-            const s1 = fs.createReadStream(path4)
-                .pipe(split())
-                .pipe(mapSync(function(favorite) {
-                        // pause the readstream
-                        s1.pause();
-                        if (matcher(songToPost, favorite)) {
-                            console.log(songToPost + ' matches ' + favorite);
-                            matchesFavoriteSong = true
-                            s1.destroy()
-                            return
-                        }
-                        s1.resume();
-                    })
-                    .on('error', function(err) {
-                        console.log('Error occurred, errno=:' + err.errno + '\n', err);
-                        process.exit(1)
-                    })
-                    // on(close) gets called by mapstream.destroy() when match is found, or finished reading list
-                    .on('close', function(){
-                        console.log('Finished Reading favorites list, .on(close)');
-                        // finally, toot the new song
-                        toot(songToPost, matchesFavoriteSong, matchesFavoriteArtist);
-                    })
-                );
-        })
-    );
+                if (matcher(songToPost, favorite)) {
+                    console.log(songToPost + ' matches ' + favorite);
+                    matchesFavoriteSong = true;
+                    return true;   // found -> stop this stream
+                }
+                return false;
+            },
+            function () {
+                console.log('Finished Reading favorites list, .on(close)');
+                // finally, toot the new song
+                toot(songToPost, matchesFavoriteSong, matchesFavoriteArtist);
+            }
+        );
+    }
+);
 
 function matcher(haystack, needle) {
     return haystack == needle || haystack.toLowerCase().includes(needle.toLowerCase())
