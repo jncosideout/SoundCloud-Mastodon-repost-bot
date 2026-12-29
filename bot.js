@@ -33,8 +33,6 @@ var songToPost = "",
     currentSongNumStr = "",
     //in case we fail to post, store the old num
     oldSongNumStr = "",
-
-    i_as_string = "",
     
     totalSongNum = 0,
     totalSongNumData = [],
@@ -103,10 +101,9 @@ const s = fs.createReadStream(path2)
                     i++;
                 }
 
-                if (i > songNumber && i_as_string == "") {
+                if (i > songNumber) {
                     console.log('songToPost = ' + song);
                     songToPost = song;                   
-                    i_as_string = i.toString();
                     s.destroy()
                     return
                 } 
@@ -120,7 +117,7 @@ const s = fs.createReadStream(path2)
         // on(close) gets called by mapstream.destroy() when song is found, or finished reading list
         .on('close', function(){
             console.log('Finished Reading reposts list, .on(close)');
-            currentSongNumStr = i_as_string;
+            currentSongNumStr = i.toString();
             // find songToPost in favorites list
             // favorite could be a song or artist
             var matchesFavoriteSong = false
