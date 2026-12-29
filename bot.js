@@ -31,9 +31,6 @@ var songToPost = "",
     songNumber = 0,
     songNumData = [],
     currentSongNumStr = "",
-    //in case we fail to post, store the old num
-    oldSongNumStr = "",
-    
     totalSongNum = 0,
     totalSongNumData = [],
     totalSongStr = "";    
@@ -50,7 +47,6 @@ try {
 if (songNumData.length != 0) {
     songNumData.forEach(i => {
         currentSongNumStr += String.fromCharCode(i);
-        oldSongNumStr = currentSongNumStr
     });
 } else {
     console.log('songNumData was empty');
@@ -212,7 +208,7 @@ function toot(newSong, isFavoriteSong, isFavoriteArtist) {
                 updateSongNum(currentSongNumStr)
             } else {
                 console.log("request failed")
-                console.log("songNumber not changed: " + oldSongNumStr)
+                console.log("songNumber not changed")
                 console.log("headers\n========================")
                 for (const pair of headers.entries()) {
                     console.log(`    ${pair[0]}: ${pair[1]}`);
@@ -248,15 +244,15 @@ function toot(newSong, isFavoriteSong, isFavoriteArtist) {
                 }
             }
             console.log(err.stack)
-            console.log("songNumber not changed:" + oldSongNumStr)
+            console.log("songNumber not changed")
             process.exit(1)
         })
 }
 
-function updateSongNum(currentSongNumStr) {
+function updateSongNum(songNumberString) {
     try {
-        fs.writeFileSync(path1, currentSongNumStr);
-        console.log('songNumber changed to ' + currentSongNumStr); 
+        fs.writeFileSync(path1, songNumberString);
+        console.log('songNumber changed to ' + songNumberString);
     } catch(error) {
         console.log("a WRITE error occurred, errno=" + error.errno + "\n")
         console.log(error)
