@@ -86,30 +86,32 @@ const masto = createRestAPIClient({
 // onCheck returns true to stop reading (destroys the stream, which still fires 'close').
 // onError is optional; defaults to the original log + process.exit(1) behavior.
 function readAndCheck(filePath, onCheck, onClose, onError = defaultOnError) {
-    const s = fs.createReadStream(filePath)
+    // source read stream so error handling can live here
+    const src = fs.createReadStream(filePath)
+        .on('error', onError);      // catches ENOENT/EACCES/... from the fs stream itself
+
+    const s = src
         .pipe(split())
         .pipe(mapSync(function (item) {
             // pause the readstream
             s.pause();
 
             if (onCheck(item)) {
-                s.destroy();      // -> 'close' fires, which calls onClose()
+                s.destroy();      // -> 'close' fires on the piped stream, -> onClose() -> next file
+                src.destroy();
                 return;           // NOTE: always return undefined here (see note in commit message)
             }
 
             s.resume();
         }))
-        .on('error', function (err) {
-            onError(err);
-        })
+        .on('error', onError)
         // on(close) gets called by mapstream.destroy() when the item is found,
         // or when the list finished reading
         .on('close', function () {
             onClose();
         });
-
-    return s;   // handy for callers that want to inspect/destroy it; optional
 }
+
 
 // the original behavior, now reusable and overridable
 function defaultOnError(err) {
