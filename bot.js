@@ -180,7 +180,7 @@ function toot(newSong, isFavoriteSong, isFavoriteArtist) {
     if (DEBUG == "TRUE") {
         _visibility = "direct"
     }
-    var favoriteText = "for more cool electronic music go here: ⬇️"
+    var favoriteText = "for more cool electronic music go here: ⬇️\n\n"
     if (isFavoriteSong) {
         favoriteText = "This ones a BANGER 🔥 🎚️ 🎛️ 🎧 🔊\n\n"
     }
@@ -198,7 +198,7 @@ function toot(newSong, isFavoriteSong, isFavoriteArtist) {
         var accountsArray = ACCOUNTS_TO_TAG.split(',')
 
         // song matched a favorite artist and not a fav song, only tag the primary account
-        if (isFavoriteArtist) { accountsArray = accountsArray[0] }
+        if (isFavoriteArtist) { accountsArray = accountsArray.slice(0, 1) }
 
         if (FEDIVERSE_SERVER_TYPE == "MASTODON") {
             var statusWithTaggedAccounts = statusParams["status"]
