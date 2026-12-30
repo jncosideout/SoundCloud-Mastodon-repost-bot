@@ -13,17 +13,19 @@ import fs from 'fs'
 import pkg from "event-stream"
 const { split, mapSync } = pkg
 
-var path1, path2, path3, path4;
+var path1, path2, path3, path4, path5;
 if (DEBUG == "TRUE") {
     path1 = 'songNumberTEMP.txt'
     path2 = 'scpRepostsTEMP.txt'
     path3 = 'totalSongsNumberTEMP.txt'
-    path4 = 'favoriteSongsTEMP.txt'
+    path4 = 'favoriteSongsTEMP.txt',
+    path5 = "Fav_ArtistsTEMP.csv"
 } else {
     path1 = 'songNumber.txt'
     path2 = 'scpReposts.txt'
     path3 = 'totalSongsNumber.txt'
-    path4 = 'favoriteSongs.txt'
+    path4 = 'favoriteSongs.txt',
+    path5 = "Fav_Artists.csv"
 }
 
 var songToPost = "",
@@ -119,55 +121,93 @@ function defaultOnError(err) {
     process.exit(1);
 }
 
-// get the next songToPost
+// Runs each step's file in order, starting the next read from the previous file's onClose.
+// Note: shifts in place — pass steps.slice() if you need to reuse the array.
+function runSteps(steps, onDone, onError = defaultOnError) {
+    const step = steps.shift();
+    if (!step) {          // nothing left to read
+        onDone();
+        return;
+    }
+
+    if (typeof step.onCheck !== 'function') {
+        throw new TypeError('step.onCheck for path:"' + step.path + '" is not a function');
+    }
+    if (step.after && typeof step.after !== 'function') {
+        throw new TypeError('step.after for path:"' + step.path + '" is not a function');
+    }
+
+    readAndCheck(
+        step.path,
+        step.onCheck,
+        function () {
+            console.log('Finished Reading ' + step.path + ', .on(close)');
+            if (step.after) step.after();
+            runSteps(steps, onDone, onError);   // recursive call straight out of onClose
+        },
+        step.onError ?? onError
+    );
+}
+
+// counter for next songToPost
 var i = 0;
+var matchesFavoriteSong = false;
+var matchesFavoriteArtist = false;
 
-readAndCheck(
-    path2,
-    function (song) {
-        // the stream may read past the end of the file, causing a blank song to be read
-        // so to keep the total to not be counted one above the actual total,
-        // only increment if not blank
-        if (song != '') {
-            i++;
-        }
+runSteps(
+    [
+        {
+            path: path2,
+            after: function () { currentSongNumStr = i.toString(); },
+            onCheck: function (song) {
+                // the stream may read past the end of the file, causing a blank song to be read
+                // so to keep the total to not be counted one above the actual total,
+                // only increment if not blank
+                if (song != '') {
+                    i++;
+                }
 
-        if (i > songNumber) {
-            console.log('songToPost = ' + song);
-            songToPost = song;
-            return true;          // found -> stop this stream
-        }
+                if (i > songNumber) {
+                    console.log('songToPost = ' + song);
+                    songToPost = song;
+                    return true;
+                }
 
-        return false;             // keep reading
-    },
-    function () {
-        console.log('Finished Reading reposts list, .on(close)');
-        currentSongNumStr = i.toString();
-
-        // find songToPost in favorites list
-        var matchesFavoriteSong = false;
-        var matchesFavoriteArtist = false;
-
-        // "recursive" call: kick off the next file right from onClose
-        readAndCheck(
-            path4,
-            function (favorite) {
+                return false;
+            }
+        },
+        {
+            path: path4,
+            onCheck: function (favorite) {
                 if (favorite == '') {
                     return false;
                 }
                 if (matcher(songToPost, favorite)) {
                     console.log(songToPost + ' matches ' + favorite);
                     matchesFavoriteSong = true;
-                    return true;   // found -> stop this stream
+                    return true;
                 }
                 return false;
-            },
-            function () {
-                console.log('Finished Reading favorites list, .on(close)');
-                // finally, toot the new song
-                toot(songToPost, matchesFavoriteSong, matchesFavoriteArtist);
             }
-        );
+        },
+        {
+            path: path5,
+            onCheck: function (favoriteArtist) {
+                if (favoriteArtist == '') {
+                    return false;
+                }
+                if (matcher(songToPost, favoriteArtist)) {
+                    console.log(songToPost + ' matches artist ' + favoriteArtist);
+                    matchesFavoriteArtist = true;
+                    return true;
+                }
+                return false;
+            }
+        }
+    ],
+    function () {
+        // all three files have been read (or each was stopped early on a match)
+        toot(songToPost, matchesFavoriteSong, matchesFavoriteArtist);
     }
 );
 
