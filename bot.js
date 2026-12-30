@@ -154,8 +154,7 @@ var i = 0;
 var matchesFavoriteSong = false;
 var matchesFavoriteArtist = false;
 
-runSteps(
-    [
+var steps = [
         {
             path: path2,
             after: function () { currentSongNumStr = i.toString(); },
@@ -175,38 +174,51 @@ runSteps(
 
                 return false;
             }
-        },
-        {
-            path: path4,
-            onCheck: function (favorite) {
-                if (favorite == '') {
-                    return false;
-                }
-                if (matcher(songToPost, favorite)) {
-                    console.log(songToPost + ' matches ' + favorite);
-                    matchesFavoriteSong = true;
-                    return true;
-                }
-                return false;
-            }
-        },
-        {
-            path: path5,
-            onCheck: function (favoriteArtist) {
-                if (favoriteArtist == '') {
-                    return false;
-                }
-                if (matcher(songToPost, favoriteArtist)) {
-                    console.log(songToPost + ' matches artist ' + favoriteArtist);
-                    matchesFavoriteArtist = true;
-                    return true;
-                }
-                return false;
-            }
         }
-    ],
+]
+
+if (fs.existsSync(path4)) {
+    steps.push(
+            {
+                path: path4,
+                onCheck: function (favorite) {
+                    if (favorite == '') {
+                        return false;
+                    }
+                    if (matcher(songToPost, favorite)) {
+                        console.log(songToPost + ' matches ' + favorite);
+                        matchesFavoriteSong = true;
+                        return true;
+                    }
+                    return false;
+                }
+            }
+    )
+}
+
+if (fs.existsSync(path5)) {
+    steps.push(
+            {
+                path: path5,
+                onCheck: function (favoriteArtist) {
+                    if (favoriteArtist == '') {
+                        return false;
+                    }
+                    if (matcher(songToPost, favoriteArtist)) {
+                        console.log(songToPost + ' matches artist ' + favoriteArtist);
+                        matchesFavoriteArtist = true;
+                        return true;
+                    }
+                    return false;
+                }
+            }
+    )
+}
+
+runSteps(
+    steps,
     function () {
-        // all three files have been read (or each was stopped early on a match)
+        // all files have been read (or each was stopped early on a match)
         toot(songToPost, matchesFavoriteSong, matchesFavoriteArtist);
     }
 );
@@ -222,7 +234,7 @@ function toot(newSong, isFavoriteSong, isFavoriteArtist) {
     }
     var favoriteText = "for more cool electronic music go here: ⬇️\n\n"
     if (isFavoriteSong) {
-        favoriteText = "This ones a BANGER 🔥 🎚️ 🎛️ 🎧 🔊\n\n"
+        favoriteText = "This one's a BANGER 🔥 🎚️ 🎛️ 🎧 🔊\n\n"
     }
 
     var statusParams = {
