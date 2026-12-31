@@ -181,6 +181,13 @@ if (fs.existsSync(path4)) {
     steps.push(
             {
                 path: path4,
+                after: function () {
+                    // Do not run Step 3 ("match by favoriteArtist") if a favorite song was found
+                    if (matchesFavoriteSong) {
+                        const nextStep = steps[0];
+                        if (nextStep && nextStep.path == path5) { steps.shift() }
+                    }
+                },
                 onCheck: function (favorite) {
                     if (favorite == '') {
                         return false;
