@@ -193,7 +193,7 @@ if (fs.existsSync(path4)) {
                         return false;
                     }
                     if (matcher(songToPost, favorite)) {
-                        console.log(songToPost + ' matches ' + favorite);
+                        console.log(songToPost + ' matches a favorite song');
                         matchesFavoriteSong = true;
                         return true;
                     }
@@ -211,8 +211,10 @@ if (fs.existsSync(path5)) {
                     if (favoriteArtist == '') {
                         return false;
                     }
-                    if (matcher(songToPost, favoriteArtist)) {
-                        console.log(songToPost + ' matches artist ' + favoriteArtist);
+                    const parts = songToPost.split('/')
+                    const artist = parts.slice(3,-1)[0]
+                    if (matcher(artist, favoriteArtist)) {
+                        console.log(songToPost + ' matches fav artist ' + favoriteArtist);
                         matchesFavoriteArtist = true;
                         return true;
                     }
